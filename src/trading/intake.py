@@ -95,7 +95,9 @@ class TokenIntake:
         # again before the buy, and a check may count what it has seen.
         self._verdicts: dict[str, str | None] = {}
 
-        self.token_queue: asyncio.Queue = asyncio.Queue()
+        # Bound launch backlog so a slow pre-buy check cannot grow memory use.
+        self.token_queue: asyncio.Queue[TokenInfo] = asyncio.Queue(maxsize=100)
+        self._queued_tokens: set[str] = set()
         # Migration entry: (report, monotonic time it was queued).
         self.pool_queue: asyncio.Queue[tuple[PoolReady, float]] = asyncio.Queue()
         self.processed_tokens: set[str] = set()
@@ -252,17 +254,32 @@ class TokenIntake:
         """Queue a token for processing if not already processed."""
         token_key = str(token_info.mint)
 
-        if token_key in self.processed_tokens:
-            logger.debug(f"Token {token_info.symbol} already processed. Skipping...")
+        if token_key in self.processed_tokens or token_key in self._queued_tokens:
+            logger.debug(f"Token {token_info.symbol} already queued or processed. Skipping...")
             return
 
-        # The first discovery counts: a repeated report of a coin still queued
-        # must not make the copy ahead of it look fresh.
+        # The first discovery counts: repeated reports must not refresh its age.
         self.token_timestamps.setdefault(token_key, monotonic())
         if self.slot_clock is not None:
             self.slot_clock.observe(token_info.creation_slot)
 
-        await self.token_queue.put(token_info)
+        if self.token_queue.full():
+            logger.warning(
+                "Token queue is full; dropping newly detected token %s (%s)",
+                token_info.symbol,
+                token_info.mint,
+            )
+            self.token_timestamps.pop(token_key, None)
+            return
+
+        self._queued_tokens.add(token_key)
+        try:
+            self.token_queue.put_nowait(token_info)
+        except asyncio.QueueFull:
+            self._queued_tokens.discard(token_key)
+            self.token_timestamps.pop(token_key, None)
+            logger.warning("Token queue filled while adding %s; dropping it", token_info.symbol)
+            return
         logger.info(
             f"Queued new token: {token_info.symbol} ({token_info.mint}) on {token_info.platform.value}"
         )
@@ -282,6 +299,7 @@ class TokenIntake:
                 token_info = await self.token_queue.get()
                 took_item = True
                 token_key = str(token_info.mint)
+                self._queued_tokens.discard(token_key)
                 if token_key in self.processed_tokens:
                     # A repeated report queued before the first was processed.
                     logger.debug(f"Token {token_info.symbol} already processed")
