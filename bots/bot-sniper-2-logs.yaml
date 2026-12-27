@@ -29,8 +29,9 @@ trade:
 
   # Exit strategy configuration
   exit_strategy: "tp_sl"
-  take_profit_percentage: 0.2 # Take profit at 20% gain
-  stop_loss_percentage: 0.12 # Stop loss at 12% loss
+  take_profit_percentage: 0.2 # Activate trailing protection after +20%; not a fixed take-profit sell
+  trailing_stop_percentage: 0.10 # Sell after a 10% pullback from the post-activation peak
+  stop_loss_percentage: 0.12 # Hard stop at -12% from entry
   max_hold_time: 120 # Maximum hold time in seconds
   price_check_interval: 2 # Check price every 2 seconds
   # A tp/sl exit sell can revert when the price moves under it. The bot re-reads
@@ -90,6 +91,14 @@ filters:
   # docs/pre-buy-checks.md to write your own.
   checks:
     - name: mayhem
+    - name: pumpportal_momentum
+      observation_seconds: 15
+      min_unique_buyers: 5
+      min_buy_trades: 5
+      min_buy_sell_ratio: 1.5
+      api_key_env: PUMPPORTAL_API_KEY
+      required: true
+      budget: 25.0
     - name: top_holders
       max_share: 0.35
       top: 10
@@ -107,7 +116,7 @@ filters:
 # Retry and timeout settings
 retries:
   max_attempts: 1 # Number of attempts for transaction submission
-  wait_after_creation: 15 # Seconds to wait after token creation (sniper entry)
+  wait_after_creation: 0 # Momentum gate itself observes the first 15 seconds after detection
   wait_after_buy: 15 # Holding period after buy transaction
   wait_before_new_token: 15 # Pause between token trades
 
