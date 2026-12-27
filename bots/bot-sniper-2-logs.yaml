@@ -81,7 +81,7 @@ filters:
   checks:
     - name: pumpportal_momentum
       observation_seconds: 15
-      min_unique_buyers: 5
+      min_unique_buyers: 3
       min_buy_trades: 5
       min_buy_sell_ratio: 1.5
       api_key_env: PUMPPORTAL_API_KEY
@@ -94,7 +94,7 @@ filters:
       required: true
       budget: 2.0
   listener_type: "logs"
-  max_token_age: 72
+  max_token_age: 100
   age_from: "detection"
   marry_mode: false
   yolo_mode: true
