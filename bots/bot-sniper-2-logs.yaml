@@ -94,7 +94,7 @@ filters:
       required: true
       budget: 2.0
   listener_type: "logs"
-  max_token_age: 45
+  max_token_age: 54
   age_from: "detection"
   marry_mode: false
   yolo_mode: true
