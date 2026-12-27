@@ -72,6 +72,20 @@ class PumpPortalMomentumCheck(PreBuyCheck):
         self._connect_failures = 0
         self._retry_after = 0.0
 
+    def fork(self) -> PumpPortalMomentumCheck:
+        """Give an intake worker its own socket and lock, sharing API budget."""
+        worker = type(self)(
+            observation_seconds=self.observation_seconds,
+            min_unique_buyers=self.min_unique_buyers,
+            min_buy_trades=self.min_buy_trades,
+            min_buy_sell_ratio=self.min_buy_sell_ratio,
+            api_key_env=self.api_key_env,
+            max_events_per_hour=self.max_events_per_hour,
+        )
+        # Keep the configured hourly cap global across all worker sockets.
+        worker._hourly_events = self._hourly_events
+        return worker
+
     async def _connection(self) -> ClientConnection:
         """Return the reusable socket, backing off after rejected handshakes."""
         if self._socket is not None and self._socket.close_code is None:

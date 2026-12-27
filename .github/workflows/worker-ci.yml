@@ -1,0 +1,32 @@
+name: Worker concurrency checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.11
+      - name: Install project and lint dependencies
+        run: uv sync --group dev
+      - name: Lint changed trading code and tests
+        run: >-
+          uv run ruff check --select E4,E7,E9,F
+          src/trading/checks/pipeline.py
+          src/trading/checks/pumpportal_momentum.py
+          src/trading/intake.py
+          src/trading/universal_trader.py
+          tests/test_worker_pipeline.py
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s tests -v
+      - name: Compile application modules
+        run: uv run python -m compileall -q src
