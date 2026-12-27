@@ -51,6 +51,26 @@ class CheckPipeline:
         self.checks = checks
         self.ctx = ctx
 
+    def fork(self) -> CheckPipeline:
+        """Create a worker-local pipeline for checks that own connection state.
+
+        Stateless checks may be shared. Stateful checks can expose ``fork`` to
+        provide an independent instance while retaining their shared budget.
+        """
+        worker_checks = []
+        for configured in self.checks:
+            check = configured.check
+            fork_check = getattr(check, "fork", None)
+            worker_check = fork_check() if callable(fork_check) else check
+            worker_checks.append(
+                ConfiguredCheck(
+                    worker_check,
+                    required=configured.required,
+                    budget=configured.budget,
+                    named=configured.named,
+                )
+            )
+        return CheckPipeline(worker_checks, self.ctx)
     def has(self, *, reads_chain: bool) -> bool:
         """Whether any check of that kind is configured."""
         return any(c.check.reads_chain is reads_chain for c in self.checks)
