@@ -336,6 +336,8 @@ class UniversalTrader:
         self.traded_token_programs: dict[
             str, Pubkey
         ] = {}  # Maps mint (as string) to token_program_id
+        # Serialize entry after parallel screening so position limits stay atomic.
+        self._entry_lock = asyncio.Lock()
 
     async def _resolve_quote_token_programs(self) -> None:
         """Warm the quote-mint token-program and decimals caches at startup.
@@ -766,31 +768,48 @@ class UniversalTrader:
                     logger.info(f"Skipping {token_info.symbol} - {skip_reason}")
                     return False
 
-            # The buyer names the venue once it has read whether the curve
-            # has graduated.
-            logger.info(
-                f"Buying {self.quote_amounts[token_quote_mint]:.6f} of quote "
-                f"{token_quote_mint} worth of {token_info.symbol} "
-                f"({token_info.mint})..."
-            )
-            # Only a pump.fun launch can land in its own creation slot.
-            if (
-                self.block0 == "skip"
-                and self.intake.entry == "new_launch"
-                and token_info.platform == Platform.PUMP_FUN
-            ):
-                await self._wait_past_creation_slot(token_info)
-            buy_result: TradeResult = await self.buyer.execute(token_info)
-            self._check_balance()
+            # Screening workers may finish together. Hold the entry gate while
+            # waiting for capacity and registering the buy, preventing two
+            # workers from consuming the same final position slot.
+            async with self._entry_lock:
+                await self.positions.wait_for_free_slot()
+                stale_reason = self.intake.stale_reason(token_info)
+                if stale_reason:
+                    logger.info(
+                        "Skipping %s after entry wait - %s",
+                        token_info.symbol,
+                        stale_reason,
+                    )
+                    return True
+                if self._below_min_balance:
+                    logger.info(
+                        "Not buying %s: wallet fell below trade.min_wallet_balance",
+                        token_info.symbol,
+                    )
+                    self._check_balance(recheck=True)
+                    return True
 
-            if buy_result.success:
-                await self._handle_successful_buy(token_info, buy_result)
-            else:
-                await self._handle_failed_buy(token_info, buy_result)
+                # The buyer names the venue once it has read whether the curve
+                # has graduated.
+                logger.info(
+                    f"Buying {self.quote_amounts[token_quote_mint]:.6f} of quote "
+                    f"{token_quote_mint} worth of {token_info.symbol} "
+                    f"({token_info.mint})..."
+                )
+                # Only a pump.fun launch can land in its own creation slot.
+                if (
+                    self.block0 == "skip"
+                    and self.intake.entry == "new_launch"
+                    and token_info.platform == Platform.PUMP_FUN
+                ):
+                    await self._wait_past_creation_slot(token_info)
+                buy_result: TradeResult = await self.buyer.execute(token_info)
+                self._check_balance()
 
-            # The next coin is taken once a position slot is free: with the
-            # default of one, once this position has exited.
-            await self.positions.wait_for_free_slot()
+                if buy_result.success:
+                    await self._handle_successful_buy(token_info, buy_result)
+                else:
+                    await self._handle_failed_buy(token_info, buy_result)
 
             # Only wait for next token in yolo mode
             if self.yolo_mode:
