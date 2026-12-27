@@ -69,11 +69,20 @@ class PumpPortalMomentumCheck(PreBuyCheck):
         self._hourly_events: deque[float] = deque()
         self._socket: ClientConnection | None = None
         self._lock = asyncio.Lock()
+        self._connect_failures = 0
+        self._retry_after = 0.0
 
     async def _connection(self) -> ClientConnection:
-        """Return the one reusable PumpPortal connection for this check."""
+        """Return the reusable socket, backing off after rejected handshakes."""
         if self._socket is not None and self._socket.close_code is None:
             return self._socket
+        now = asyncio.get_running_loop().time()
+        if now < self._retry_after:
+            remaining = self._retry_after - now
+            raise CheckUnavailable(
+                f"PumpPortal reconnect cooling down for {remaining:.0f}s "
+                "after a failed handshake"
+            )
         api_key = os.getenv(self.api_key_env)
         if not api_key:
             raise CheckUnavailable(
@@ -90,9 +99,20 @@ class PumpPortalMomentumCheck(PreBuyCheck):
             )
         except Exception as exc:
             self._socket = None
+            self._connect_failures = min(self._connect_failures + 1, 6)
+            cooldown = min(5.0 * (2 ** (self._connect_failures - 1)), 120.0)
+            self._retry_after = asyncio.get_running_loop().time() + cooldown
+            logger.warning(
+                "PumpPortal websocket handshake failed (%s); retry paused for %.0fs",
+                type(exc).__name__,
+                cooldown,
+            )
             raise CheckUnavailable(
-                f"PumpPortal websocket connection failed ({type(exc).__name__})"
+                f"PumpPortal websocket connection failed ({type(exc).__name__}); "
+                f"retrying after {cooldown:.0f}s cooldown"
             ) from exc
+        self._connect_failures = 0
+        self._retry_after = 0.0
         return self._socket
 
     async def _verify_connection(self, socket: ClientConnection) -> None:
