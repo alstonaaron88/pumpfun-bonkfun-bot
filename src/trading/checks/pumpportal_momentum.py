@@ -229,6 +229,11 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                 return None
             except asyncio.CancelledError:
                 raise
+            except CheckUnavailable:
+                self._socket = None
+                with suppress(Exception):
+                    await socket.close()
+                raise
             except Exception as exc:
                 self._socket = None
                 with suppress(Exception):
