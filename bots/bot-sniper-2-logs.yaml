@@ -31,7 +31,7 @@ trade:
   exit_strategy: "tp_sl"
   take_profit_percentage: 0.50 # Sell the full position at +50% profit
   stop_loss_percentage: 0.12 # Hard stop at -12% from entry
-  max_hold_time: 120 # Maximum hold time in seconds
+  max_hold_time: 420 # Maximum hold time in seconds (7 minutes)
   price_check_interval: 2 # Check price every 2 seconds
   # A tp/sl exit sell can revert when the price moves under it. The bot re-reads
   # the price and retries; after this many attempts it gives up and leaves the
@@ -68,27 +68,16 @@ priority_fees:
   hard_cap: 200_000 # Maximum allowable fee in microlamports to prevent excessive spending
 
 # Compute unit limits for transaction processing
-# Operation-specific defaults are used if not specified: buy=100K, sell=60K
 compute_units:
   # Override default CU limits for this platform
-  # buy: 100_000    # Buy operations (ATA creation + trading)
-  # sell: 60_000    # Sell operations (just trading)
-
-  # Account data size optimization (reduces CU cost and improves tx priority)
-  # Reduces CU cost from 16k to ~128 CU by limiting loaded account data.
-  # Default is 64MB (16k CU). Setting to 512KB significantly reduces overhead.
-  # Note: Savings don't show in "consumed CU" but improve tx priority/cost.
-  # Note (Nov 23, 2025): with data size set to 512KB, transactions fail - increasing to 12.5MB resolves the issue.
-  # Reference: https://www.anza.xyz/blog/cu-optimization-with-setloadedaccountsdatasizelimit
-  # account_data_size: 12_500_000  # Disabled: causes MaxLoadedAccountsDataSizeExceeded with Token-2022
+  # buy: 100_000
+  # sell: 60_000
 
 # Filters for token selection
 filters:
-  match_string: null # Only process tokens with this string in name/symbol
-  allowed_quote_mints: [sol] # This bot sizes buys in SOL; reject other quote assets before momentum checks
-  bro_address: null # Only coins launched by this wallet (the create's signer; with entry: migration, the creator its curve records)
-  # Checks a coin must pass before the buy, after the filters above; see
-  # docs/pre-buy-checks.md to write your own.
+  match_string: null
+  allowed_quote_mints: [sol]
+  bro_address: null
   checks:
     - name: mayhem
     - name: pumpportal_momentum
@@ -105,39 +94,26 @@ filters:
       top: 10
       required: true
       budget: 2.0
-  listener_type: "logs" # Method for detecting new tokens: "logs" (pump_fun only), "blocks", "geyser" or "shreds"
-  # Checked once, when the bot takes the coin up: seconds since it detected the
-  # coin (its launch, or its migration with entry: migration), not its age on
-  # chain. Waits after that, such as a migration's mint and pool waits, don't count.
+  listener_type: "logs"
   max_token_age: 45
-  age_from: "detection" # "chain": count max_token_age for a launch from the slot its create landed in
-  marry_mode: false # Only buy tokens, skip selling
-  yolo_mode: true # Keep scanning and trading continuously; max_open_positions remains the cap
+  age_from: "detection"
+  marry_mode: false
+  yolo_mode: true
 
 # Retry and timeout settings
 retries:
-  max_attempts: 1 # Number of attempts for transaction submission
-  wait_after_creation: 0 # Momentum gate itself observes the first 15 seconds after detection
-  wait_after_buy: 15 # Holding period after buy transaction
-  wait_before_new_token: 0 # Do not add an extra queue delay; momentum observation already gates entries
+  max_attempts: 1
+  wait_after_creation: 0
+  wait_after_buy: 15
+  wait_before_new_token: 0
 
 # Token and account management
 cleanup:
-  # Cleanup mode determines when to close token accounts. Options:
-  # "disabled": no cleanup will occur.
-  # "on_fail": only clean up if a buy transaction fails.
-  # "after_sell": close each coin's account after selling it, and the empty account
-  #   of a position cleared because the wallet no longer holds its coin.
-  # "post_session": when the session ends, close the accounts of the coins it traded,
-  #   then every other empty token account in the wallet (SPL Token and Token-2022), except quote-mint accounts (wSOL, USDC, any configured quote) and coins still
-  #   in the positions file.
   mode: "after_sell"
-  force_close_with_burn: false # Burn what is left in a traded coin's account before closing it; post_session burns nothing under manual or marry_mode, and nothing in the other empty accounts it closes
-  with_priority_fee: true # true or false: send closes with the priority fee above. A close not confirmed is sent again once its blockhash expired, at most 3 attempts in total
-  # SOL: burn a coin the bot gave up selling, worth less than this, and close
-  # its account at session end. Needs mode post_session or after_sell. null: never
+  force_close_with_burn: false
+  with_priority_fee: true
   burn_given_up_below: null
 
 # Node provider configuration
 node:
-  max_rps: 25 # Maximum requests per second
+  max_rps: 25
