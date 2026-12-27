@@ -71,6 +71,7 @@ class CheckPipeline:
                 )
             )
         return CheckPipeline(worker_checks, self.ctx)
+
     def has(self, *, reads_chain: bool) -> bool:
         """Whether any check of that kind is configured."""
         return any(c.check.reads_chain is reads_chain for c in self.checks)
