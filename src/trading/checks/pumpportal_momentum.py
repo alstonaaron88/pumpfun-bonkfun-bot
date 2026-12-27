@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import deque
 import math
 import os
 from contextlib import suppress
@@ -50,6 +51,7 @@ class PumpPortalMomentumCheck(PreBuyCheck):
         min_buy_trades: int = 5,
         min_buy_sell_ratio: float = 1.5,
         api_key_env: str = "PUMPPORTAL_API_KEY",
+        max_events_per_hour: int = 5000,
     ) -> None:
         if observation_seconds <= 0:
             raise ValueError("observation_seconds must be positive")
@@ -57,11 +59,15 @@ class PumpPortalMomentumCheck(PreBuyCheck):
             raise ValueError("buyer and trade minimums must be positive")
         if min_buy_sell_ratio <= 0:
             raise ValueError("min_buy_sell_ratio must be positive")
+        if max_events_per_hour < 1:
+            raise ValueError("max_events_per_hour must be positive")
         self.observation_seconds = float(observation_seconds)
         self.min_unique_buyers = int(min_unique_buyers)
         self.min_buy_trades = int(min_buy_trades)
         self.min_buy_sell_ratio = float(min_buy_sell_ratio)
         self.api_key_env = api_key_env
+        self.max_events_per_hour = int(max_events_per_hour)
+        self._hourly_events: deque[float] = deque()
         self._socket: ClientConnection | None = None
         self._lock = asyncio.Lock()
 
@@ -114,6 +120,15 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                         raw = await asyncio.wait_for(socket.recv(), timeout=remaining)
                     except TimeoutError:
                         break
+                    now = asyncio.get_running_loop().time()
+                    while self._hourly_events and now - self._hourly_events[0] >= 3600:
+                        self._hourly_events.popleft()
+                    if len(self._hourly_events) >= self.max_events_per_hour:
+                        return (
+                            f"PumpPortal event budget reached "
+                            f"({self.max_events_per_hour} messages/hour)"
+                        )
+                    self._hourly_events.append(now)
                     try:
                         event = json.loads(raw)
                     except (TypeError, ValueError):
