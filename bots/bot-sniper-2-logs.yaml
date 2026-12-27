@@ -79,7 +79,6 @@ filters:
   allowed_quote_mints: [sol]
   bro_address: null
   checks:
-    - name: mayhem
     - name: pumpportal_momentum
       observation_seconds: 15
       min_unique_buyers: 5
