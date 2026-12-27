@@ -25,6 +25,7 @@ jobs:
         run: >
           uv run ruff check --select E4,F
           src/trading/checks/pumpportal_momentum.py
+          src/core/client.py
           src/trading/checks/builtin.py
           src/trading/position.py
           src/trading/position_manager.py
