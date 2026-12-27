@@ -38,6 +38,13 @@ CONFIG_VALIDATION_RULES = [
     ("trade.buy_slippage", float, 0, 1, "trade.buy_slippage must be between 0 and 1"),
     ("trade.sell_slippage", float, 0, 1, "trade.sell_slippage must be between 0 and 1"),
     (
+        "trade.trailing_stop_percentage",
+        (int, float),
+        0.0001,
+        1,
+        "trade.trailing_stop_percentage must be greater than 0 and at most 1",
+    ),
+    (
         "trade.max_exit_sell_attempts",
         int,
         1,

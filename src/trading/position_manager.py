@@ -178,6 +178,7 @@ class PositionManager:
         self.exit_strategy = settings.exit_strategy.lower()
         self.take_profit_percentage = settings.take_profit_percentage
         self.stop_loss_percentage = settings.stop_loss_percentage
+        self.trailing_stop_percentage = settings.trailing_stop_percentage
         self.max_hold_time = settings.max_hold_time
         # The attempt cap is clamped: below 1 would mean "never try to sell".
         self.price_check_interval, self.max_exit_sell_attempts = (
@@ -1271,6 +1272,7 @@ class PositionManager:
             take_profit_percentage=self.take_profit_percentage,
             stop_loss_percentage=self.stop_loss_percentage,
             max_hold_time=self.max_hold_time,
+            trailing_stop_percentage=self.trailing_stop_percentage,
         )
         if entry_time is not None:
             position.entry_time = entry_time
@@ -1285,6 +1287,12 @@ class PositionManager:
             logger.info(
                 f"Take profit target: {format_price(position.take_profit_price)} "
                 f"{quote_label}"
+            )
+        if position.trailing_activation_price and position.trailing_stop_percentage:
+            logger.info(
+                f"Trailing stop activates at "
+                f"{format_price(position.trailing_activation_price)} {quote_label}; "
+                f"trail distance: {position.trailing_stop_percentage:.1%}"
             )
         if position.stop_loss_price:
             logger.info(

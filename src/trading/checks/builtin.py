@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from core.pubkeys import normalize_quote_mint
 from trading.checks.base import CheckContext, PreBuyCheck
 from trading.checks.top_holders import TopHoldersCheck
+from trading.checks.pumpportal_momentum import PumpPortalMomentumCheck
 
 if TYPE_CHECKING:
     from solders.pubkey import Pubkey
@@ -112,4 +113,5 @@ class MayhemCheck(PreBuyCheck):
 BUILTINS: dict[str, type[PreBuyCheck]] = {
     MayhemCheck.name: MayhemCheck,
     TopHoldersCheck.name: TopHoldersCheck,
+    PumpPortalMomentumCheck.name: PumpPortalMomentumCheck,
 }

@@ -13,6 +13,7 @@ class ExitReason(Enum):
     """Reasons for position exit."""
 
     TAKE_PROFIT = "take_profit"
+    TRAILING_STOP = "trailing_stop"
     STOP_LOSS = "stop_loss"
     MAX_HOLD_TIME = "max_hold_time"
     MANUAL = "manual"
@@ -37,6 +38,9 @@ class Position:
     take_profit_price: float | None = None
     stop_loss_price: float | None = None
     max_hold_time: int | None = None  # seconds
+    trailing_activation_price: float | None = None
+    trailing_stop_percentage: float | None = None
+    peak_price: float | None = None
 
     # Status
     is_active: bool = True
@@ -60,6 +64,7 @@ class Position:
         stop_loss_percentage: float | None = None,
         max_hold_time: int | None = None,
         quantity_raw: int | None = None,
+        trailing_stop_percentage: float | None = None,
     ) -> "Position":
         """Create a position from a successful buy transaction.
 
@@ -77,8 +82,12 @@ class Position:
             Position instance
         """
         take_profit_price = None
+        trailing_activation_price = None
         if take_profit_percentage is not None:
-            take_profit_price = entry_price * (1 + take_profit_percentage)
+            if trailing_stop_percentage is not None:
+                trailing_activation_price = entry_price * (1 + take_profit_percentage)
+            else:
+                take_profit_price = entry_price * (1 + take_profit_percentage)
 
         stop_loss_price = None
         if stop_loss_percentage is not None:
@@ -94,6 +103,9 @@ class Position:
             take_profit_price=take_profit_price,
             stop_loss_price=stop_loss_price,
             max_hold_time=max_hold_time,
+            trailing_activation_price=trailing_activation_price,
+            trailing_stop_percentage=trailing_stop_percentage,
+            peak_price=entry_price,
         )
 
     def should_exit(self, current_price: float) -> tuple[bool, ExitReason | None]:
@@ -113,6 +125,16 @@ class Position:
 
         if self.stop_loss_price and current_price <= self.stop_loss_price:
             return True, ExitReason.STOP_LOSS
+
+        if self.trailing_activation_price and self.trailing_stop_percentage:
+            if current_price >= self.trailing_activation_price:
+                self.peak_price = max(self.peak_price or current_price, current_price)
+            if (
+                self.peak_price is not None
+                and self.peak_price >= self.trailing_activation_price
+                and current_price <= self.peak_price * (1 - self.trailing_stop_percentage)
+            ):
+                return True, ExitReason.TRAILING_STOP
 
         # Check max hold time
         if self.should_exit_on_time():

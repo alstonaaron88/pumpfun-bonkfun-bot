@@ -77,6 +77,7 @@ class TraderSettings:
     exit_strategy: str = "time_based"
     take_profit_percentage: float | None = None
     stop_loss_percentage: float | None = None
+    trailing_stop_percentage: float | None = None
     max_hold_time: int | None = None
     price_check_interval: int = 10
     max_exit_sell_attempts: int = DEFAULT_MAX_EXIT_SELL_ATTEMPTS

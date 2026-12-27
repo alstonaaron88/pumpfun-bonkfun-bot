@@ -1,0 +1,39 @@
+name: Momentum strategy validation
+
+on:
+  push:
+    branches:
+      - momentum-strategy
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+      - name: Check strategy files for import errors and undefined names
+        run: >
+          uv run ruff check --select E4,F
+          src/trading/checks/pumpportal_momentum.py
+          src/trading/checks/builtin.py
+          src/trading/position.py
+          src/trading/position_manager.py
+          src/trading/settings.py
+          src/bot_runner.py
+          src/config_loader.py
+          tests/regression/verify_trader_settings_wiring.py
+          tests/regression/verify_momentum_position.py
+      - name: Verify settings wiring
+        run: uv run tests/regression/verify_trader_settings_wiring.py
+      - name: Verify trailing stop behaviour
+        run: uv run tests/regression/verify_momentum_position.py
