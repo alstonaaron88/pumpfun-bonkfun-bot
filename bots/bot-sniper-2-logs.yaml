@@ -15,8 +15,8 @@ platform: "pump_fun"
 
 # Geyser configuration (fastest method for getting updates)
 geyser:
-  endpoint: "${GEYSER_ENDPOINT}"
-  api_token: "${GEYSER_API_TOKEN}"
+  endpoint: ""
+  api_token: ""
   auth_type: "basic" # or "x-token"
 
 # Trade execution: amount per trade and acceptable price deviation
