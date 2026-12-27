@@ -85,6 +85,10 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                 and not self._reader_task.done()
             ):
                 return
+            # Let a failed reader finish routing its terminal error before a
+            # replacement connection can register new token subscriptions.
+            if self._reader_task is not None and not self._reader_task.done():
+                await self._reader_task
             now = asyncio.get_running_loop().time()
             if now < self._retry_after:
                 raise CheckUnavailable(
@@ -144,9 +148,7 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                             str(event["message"])[:160],
                         )
                     continue
-                queue = self._pending.get(mint)
-                if queue is not None:
-                    queue.put_nowait(event)
+                self._dispatch(event)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
