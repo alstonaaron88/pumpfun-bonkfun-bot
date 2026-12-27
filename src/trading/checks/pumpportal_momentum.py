@@ -85,6 +85,7 @@ class PumpPortalMomentumCheck(PreBuyCheck):
         # Keep the configured hourly cap global across all worker sockets.
         worker._hourly_events = self._hourly_events
         return worker
+
     async def _connection(self) -> ClientConnection:
         """Return the reusable socket, backing off after rejected handshakes."""
         if self._socket is not None and self._socket.close_code is None:
