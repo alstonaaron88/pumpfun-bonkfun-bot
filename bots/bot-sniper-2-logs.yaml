@@ -86,6 +86,7 @@ compute_units:
 # Filters for token selection
 filters:
   match_string: null # Only process tokens with this string in name/symbol
+  allowed_quote_mints: [sol] # This bot sizes buys in SOL; reject other quote assets before momentum checks
   bro_address: null # Only coins launched by this wallet (the create's signer; with entry: migration, the creator its curve records)
   # Checks a coin must pass before the buy, after the filters above; see
   # docs/pre-buy-checks.md to write your own.
@@ -119,7 +120,7 @@ retries:
   max_attempts: 1 # Number of attempts for transaction submission
   wait_after_creation: 0 # Momentum gate itself observes the first 15 seconds after detection
   wait_after_buy: 15 # Holding period after buy transaction
-  wait_before_new_token: 15 # Pause between token trades
+  wait_before_new_token: 0 # Do not add an extra queue delay; momentum observation already gates entries
 
 # Token and account management
 cleanup:
