@@ -402,8 +402,10 @@ class SolanaClient:
         self._fee_reads: set[asyncio.Task] = set()
 
     async def start_blockhash_updater(self, interval: float = 5.0):
-        """Start background task to update recent blockhash."""
+        """Refresh the recent blockhash, backing off on provider failures."""
+        failures = 0
         while True:
+            delay = interval
             try:
                 await self._rate_limiter.acquire()
                 client = await self.get_client()
@@ -415,10 +417,29 @@ class SolanaClient:
                     self._cached_last_valid_block_height = (
                         latest.last_valid_block_height
                     )
-            except Exception as e:
-                logger.warning(f"Blockhash fetch failed: {e!s}")
-            finally:
-                await asyncio.sleep(interval)
+                failures = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                failures = min(failures + 1, 6)
+                delay = min(interval * (2 ** failures), 60.0)
+                status = getattr(
+                    getattr(exc, "response", None), "status_code", None
+                )
+                if status is not None:
+                    logger.warning(
+                        "Blockhash fetch failed: RPC provider returned HTTP %s; "
+                        "retrying in %.0fs",
+                        status,
+                        delay,
+                    )
+                else:
+                    logger.warning(
+                        "Blockhash fetch failed (%s); retrying in %.0fs",
+                        type(exc).__name__,
+                        delay,
+                    )
+            await asyncio.sleep(delay)
 
     async def get_cached_blockhash(self) -> Hash:
         """Return the most recently cached blockhash."""
