@@ -8,15 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections import deque
 import math
 import os
+from collections import deque
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from websockets.asyncio.client import ClientConnection
-
 import websockets
+from websockets.asyncio.client import ClientConnection
 
 from trading.checks.base import CheckContext, CheckUnavailable, PreBuyCheck
 from utils.logger import get_logger
