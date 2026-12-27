@@ -54,7 +54,7 @@ trade:
   # zero-RPC path above.
   trust_create_event: false
 
-  # A buy landing in the coin's creation slot pays pump.fun's block 0 tax.
+  # A buy landing in the coin's creation slot pays the pump.fun's block 0 tax.
   # "pay": send at once and pay it. "skip": wait for the next slot first.
   block0: skip
 
@@ -81,7 +81,7 @@ filters:
   checks:
     - name: pumpportal_momentum
       observation_seconds: 15
-      min_unique_buyers: 2
+      min_unique_buyers: 1
       min_buy_trades: 4
       min_buy_sell_ratio: 1.3
       api_key_env: PUMPPORTAL_API_KEY
