@@ -21,7 +21,7 @@ geyser:
 
 # Trade execution: amount per trade and acceptable price deviation
 trade:
-  entry: "migration"
+  entry: "new_launch"
   max_open_positions: 3
   buy_amount: 0.0001 # Amount of SOL to spend when buying (in SOL)
   buy_slippage: 0.05 # Maximum acceptable price deviation (0.3 = 30%)
@@ -107,7 +107,7 @@ filters:
 # Retry and timeout settings
 retries:
   max_attempts: 1 # Number of attempts for transaction submission
-  wait_after_creation: 15 # Seconds to wait after token creation (only if EXTREME FAST is disabled)
+  wait_after_creation: 1 # Seconds to wait after token creation (sniper entry)
   wait_after_buy: 15 # Holding period after buy transaction
   wait_before_new_token: 15 # Pause between token trades
 
