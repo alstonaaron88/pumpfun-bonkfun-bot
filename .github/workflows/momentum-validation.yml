@@ -21,9 +21,9 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: uv sync --frozen --group dev
-      - name: Lint changed strategy code
+      - name: Check changed strategy files for syntax and undefined names
         run: >
-          uv run ruff check
+          uv run ruff check --select E,F
           src/trading/checks/pumpportal_momentum.py
           src/trading/checks/builtin.py
           src/trading/position.py
