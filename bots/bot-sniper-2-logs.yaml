@@ -90,11 +90,6 @@ filters:
   # docs/pre-buy-checks.md to write your own.
   checks:
     - name: mayhem
-    - name: top_holders
-      max_share: 0.3
-      top: 10
-      required: true
-      budget: 1.0
   listener_type: "logs" # Method for detecting new tokens: "logs" (pump_fun only), "blocks", "geyser" or "shreds"
   # Checked once, when the bot takes the coin up: seconds since it detected the
   # coin (its launch, or its migration with entry: migration), not its age on
