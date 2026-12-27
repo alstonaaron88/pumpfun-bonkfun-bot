@@ -30,7 +30,6 @@ trade:
   # Exit strategy configuration
   exit_strategy: "tp_sl"
   take_profit_percentage: 0.50 # Sell the full position at +50% profit
-  trailing_stop_percentage: null # Disabled: use the fixed +50% take-profit
   stop_loss_percentage: 0.12 # Hard stop at -12% from entry
   max_hold_time: 120 # Maximum hold time in seconds
   price_check_interval: 2 # Check price every 2 seconds
