@@ -82,7 +82,7 @@ filters:
     - name: pumpportal_momentum
       observation_seconds: 15
       min_unique_buyers: 1
-      min_buy_trades: 4
+      min_buy_trades: 3
       min_buy_sell_ratio: 0.60
       api_key_env: PUMPPORTAL_API_KEY
       max_events_per_hour: 5000
