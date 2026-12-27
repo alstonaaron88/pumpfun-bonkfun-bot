@@ -187,9 +187,9 @@ class TokenIntake:
             await self._stop_slot_clock()
 
     async def run(self, handle_token: TokenHandler) -> None:
-        """Queue every detection and hand each fresh one to `handle_token`, one at a time.
+        """Queue detections and screen fresh launches with bounded consumers.
 
-        Returns when the listener stops; the queue processor is cancelled then.
+        Returns when the listener stops; all queue consumers are cancelled then.
         """
         processor_tasks = [
             asyncio.create_task(
