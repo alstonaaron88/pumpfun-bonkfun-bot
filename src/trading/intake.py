@@ -33,6 +33,8 @@ TokenHandler = Callable[[TokenInfo], Awaitable[None]]
 
 class TokenIntake:
     """Turns the listener's detections into coins worth handing to the buyer."""
+    #: Parallelize slow launch checks without sharing websocket readers.
+    TOKEN_WORKERS = 2
 
     #: Set under `filters.age_from: chain`; None counts from detection.
     slot_clock: SlotClock | None = None
@@ -91,6 +93,10 @@ class TokenIntake:
         self._migration_checks = CheckPipeline(
             identity_checks + settings_checks + configured, context
         )
+        # Stateful checks (notably PumpPortal) fork one socket per worker.
+        self._launch_worker_checks = [
+            self._launch_checks.fork() for _ in range(self.TOKEN_WORKERS)
+        ]
         # Each coin's answer, by mint: a coin is asked about on detection and
         # again before the buy, and a check may count what it has seen.
         self._verdicts: dict[str, str | None] = {}
@@ -185,7 +191,14 @@ class TokenIntake:
 
         Returns when the listener stops; the queue processor is cancelled then.
         """
-        processor_task = asyncio.create_task(self._process_token_queue(handle_token))
+        processor_tasks = [
+            asyncio.create_task(
+                self._process_token_queue(handle_token, worker_checks),
+                name=f"token-intake-worker-{index + 1}",
+            )
+            for index, worker_checks in enumerate(self._launch_worker_checks)
+        ]
+        logger.info("Token intake started with %d screening workers", len(processor_tasks))
         self._start_slot_clock()
 
         try:
@@ -198,11 +211,9 @@ class TokenIntake:
             logger.exception("Token listening stopped due to error")
             self.stopped_on_error = True
         finally:
-            processor_task.cancel()
-            try:
-                await processor_task
-            except asyncio.CancelledError:
-                pass
+            for processor_task in processor_tasks:
+                processor_task.cancel()
+            await asyncio.gather(*processor_tasks, return_exceptions=True)
             await self._stop_slot_clock()
 
     def _start_slot_clock(self) -> None:
@@ -284,7 +295,9 @@ class TokenIntake:
             f"Queued new token: {token_info.symbol} ({token_info.mint}) on {token_info.platform.value}"
         )
 
-    async def _process_token_queue(self, handle_token: TokenHandler) -> None:
+    async def _process_token_queue(
+        self, handle_token: TokenHandler, worker_checks: CheckPipeline
+    ) -> None:
         """Continuously process tokens from the queue, only if they're fresh.
 
         `task_done()` is balanced against `get()`: cancelling this task is how
@@ -317,9 +330,26 @@ class TokenIntake:
 
                 age, since = self._age(token_info, detected_at)
                 logger.info(
-                    f"Processing fresh token: {token_info.symbol} "
+                    f"Worker screening {token_info.symbol} "
                     f"(age: {age:.1f}s {since})"
                 )
+                reason = await worker_checks.reason(token_info, reads_chain=False)
+                # Cache the verdict so the trader's normal pre-buy guard
+                # doesn't repeat the slow momentum observation.
+                self._verdicts[token_key] = reason
+                if reason:
+                    logger.info(
+                        "Skipping %s (%s) - %s",
+                        token_info.symbol,
+                        token_info.mint,
+                        reason,
+                    )
+                    continue
+                # Screening may consume most of the token freshness window.
+                too_old = self._too_old(token_info, detected_at)
+                if too_old:
+                    logger.info("Skipping token %s - %s", token_info.symbol, too_old)
+                    continue
                 await handle_token(token_info)
 
             except asyncio.CancelledError:
