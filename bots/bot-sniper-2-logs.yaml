@@ -30,7 +30,7 @@ trade:
   # Exit strategy configuration
   exit_strategy: "tp_sl"
   take_profit_percentage: 0.50 # Sell the full position at +50% profit
-  stop_loss_percentage: 0.12 # Hard stop at -12% from entry
+  stop_loss_percentage: 2.0 # Hard stop at -200% from entry
   max_hold_time: 420 # Maximum hold time in seconds (7 minutes)
   price_check_interval: 2 # Check price every 2 seconds
   # A tp/sl exit sell can revert when the price moves under it. The bot re-reads
