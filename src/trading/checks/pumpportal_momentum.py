@@ -95,6 +95,23 @@ class PumpPortalMomentumCheck(PreBuyCheck):
             ) from exc
         return self._socket
 
+    async def _verify_connection(self, socket: ClientConnection) -> None:
+        """Confirm the persistent socket is still responsive after a quiet window."""
+        if socket.close_code is not None:
+            self._socket = None
+            raise CheckUnavailable("PumpPortal websocket closed during observation")
+        try:
+            pong = await socket.ping()
+            await asyncio.wait_for(pong, timeout=5.0)
+        except Exception as exc:
+            self._socket = None
+            with suppress(Exception):
+                await socket.close()
+            raise CheckUnavailable(
+                f"PumpPortal websocket heartbeat failed ({type(exc).__name__}); "
+                "connection reset for the next token"
+            ) from exc
+
     async def check(self, coin: TokenInfo, _ctx: CheckContext) -> str | None:
         """Observe this mint's trades, then accept only verified buy pressure."""
         async with self._lock:
@@ -131,8 +148,32 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                     try:
                         event = json.loads(raw)
                     except (TypeError, ValueError):
+                        logger.warning(
+                            "PumpPortal returned a non-JSON message for %s",
+                            coin.symbol,
+                        )
                         continue
-                    if not isinstance(event, dict) or event.get("mint") != mint:
+
+                    if isinstance(event, dict) and event.get("mint") != mint:
+                        error = event.get("error")
+                        if error:
+                            raise CheckUnavailable(
+                                "PumpPortal rejected the trade subscription: "
+                                f"{str(error)[:160]}"
+                            )
+                        message = event.get("message")
+                        if message:
+                            logger.info(
+                                "PumpPortal control response for %s: %s",
+                                coin.symbol,
+                                str(message)[:160],
+                            )
+                        continue
+                    if not isinstance(event, dict):
+                        if isinstance(event, str) and "error" in event.lower():
+                            raise CheckUnavailable(
+                                f"PumpPortal rejected the trade subscription: {event[:160]}"
+                            )
                         continue
 
                     tx_type = str(event.get("txType", "")).lower()
@@ -148,6 +189,15 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                             buyers.add(trader)
                     else:
                         sell_volume += sol_amount
+
+                await self._verify_connection(socket)
+                if events == 0:
+                    logger.warning(
+                        "PumpPortal subscription for %s returned no trade events "
+                        "in %.1fs; socket heartbeat passed",
+                        coin.symbol,
+                        self.observation_seconds,
+                    )
 
                 ratio = buy_volume / sell_volume if sell_volume > 0 else (
                     math.inf if buy_volume > 0 else 0.0
@@ -178,6 +228,11 @@ class PumpPortalMomentumCheck(PreBuyCheck):
                     )
                 return None
             except asyncio.CancelledError:
+                raise
+            except CheckUnavailable:
+                self._socket = None
+                with suppress(Exception):
+                    await socket.close()
                 raise
             except Exception as exc:
                 self._socket = None
