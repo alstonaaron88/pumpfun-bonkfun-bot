@@ -11,7 +11,9 @@ import json
 import math
 import os
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from websockets.asyncio.client import ClientConnection
 
 import websockets
 
@@ -26,7 +28,7 @@ logger = get_logger(__name__)
 PUMPPORTAL_WS = "wss://pumpportal.fun/api/data"
 
 
-def _number(value: Any) -> float:
+def _number(value: object) -> float:
     """A finite non-negative trade amount, or zero for malformed input."""
     try:
         parsed = float(value)
@@ -60,10 +62,10 @@ class PumpPortalMomentumCheck(PreBuyCheck):
         self.min_buy_trades = int(min_buy_trades)
         self.min_buy_sell_ratio = float(min_buy_sell_ratio)
         self.api_key_env = api_key_env
-        self._socket = None
+        self._socket: ClientConnection | None = None
         self._lock = asyncio.Lock()
 
-    async def _connection(self):
+    async def _connection(self) -> ClientConnection:
         """Return the one reusable PumpPortal connection for this check."""
         if self._socket is not None and self._socket.close_code is None:
             return self._socket
